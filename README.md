@@ -56,9 +56,14 @@ classDiagram
 ## Como Executar
 
 ```bash
-# Executar a demonstração
+# 1. Executar a demonstração no terminal
 python3 payment_strategy.py
 
-# Executar os testes unitários
+# 2. Executar os testes unitários
 python3 -m unittest test_payment_strategy.py -v
+
+# 3. Abrir a interface visual interativa (Python puro, sem dependências externas)
+python3 app.py
+# Depois acesse: http://127.0.0.1:8000
 ```
+

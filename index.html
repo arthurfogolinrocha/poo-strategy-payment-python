@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Checkout — Strategy Pattern (Python POO)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0b0d12;
+      color: #f4f4f5;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%;
+      max-width: 520px;
+      background: #141720;
+      border: 1px solid #262b38;
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #ff6b4a;
+      background: rgba(255, 77, 45, 0.12);
+      border: 1px solid rgba(255, 77, 45, 0.3);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    h1 { font-size: 22px; margin-bottom: 6px; }
+    .subtitle { font-size: 13px; color: #a1a1aa; margin-bottom: 22px; }
+    label { display: block; font-size: 12px; color: #a1a1aa; margin-bottom: 6px; font-weight: 600; }
+    input[type="number"] {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid #2e3445;
+      background: #0d1017;
+      color: #fff;
+      font-size: 16px;
+      margin-bottom: 18px;
+      outline: none;
+    }
+    input[type="number"]:focus { border-color: #ff4d2d; }
+    .methods {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .method-btn {
+      padding: 12px 8px;
+      border-radius: 10px;
+      border: 1px solid #2e3445;
+      background: #0d1017;
+      color: #e4e4e7;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .method-btn.active {
+      border-color: #ff4d2d;
+      background: rgba(255, 77, 45, 0.15);
+      color: #fff;
+    }
+    .pay-btn {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 10px;
+      background: #ff4d2d;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pay-btn:hover { background: #e84325; }
+    .result {
+      margin-top: 20px;
+      padding: 14px;
+      border-radius: 10px;
+      background: #0d1017;
+      border: 1px solid #262b38;
+      display: none;
+    }
+    .result.show { display: block; }
+    .result-msg { font-size: 14px; color: #4ade80; font-weight: 600; margin-bottom: 8px; }
+    .result-err { font-size: 14px; color: #f87171; font-weight: 600; }
+    .trace {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: #93c5fd;
+      line-height: 1.5;
+    }
+    .history { margin-top: 18px; border-top: 1px solid #262b38; padding-top: 14px; }
+    .history h3 { font-size: 12px; color: #a1a1aa; text-transform: uppercase; margin-bottom: 8px; }
+    .history ul { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+    .history li { font-size: 12px; color: #d4d4d8; background: #0d1017; padding: 8px 10px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">POO + Strategy Pattern (Python)</span>
+    <h1>E-Commerce Checkout</h1>
+    <p class="subtitle">Troque a estratégia de pagamento em tempo de execução sem alterar a classe <strong>Checkout</strong>.</p>
+
+    <label for="amount">Valor do Pedido (R$)</label>
+    <input id="amount" type="number" step="0.01" value="150.00" />
+
+    <label>Estratégia de Pagamento</label>
+    <div class="methods">
+      <button type="button" class="method-btn active" data-method="pix">PIX</button>
+      <button type="button" class="method-btn" data-method="credit_card">Credit Card</button>
+      <button type="button" class="method-btn" data-method="paypal">PayPal</button>
+    </div>
+
+    <button type="button" class="pay-btn" id="payBtn">Processar Pagamento</button>
+
+    <div class="result" id="resultBox"></div>
+
+    <div class="history" id="historyWrap" style="display:none;">
+      <h3>Histórico da Sessão</h3>
+      <ul id="historyList"></ul>
+    </div>
+  </div>
+
+  <script>
+    let selectedMethod = "pix";
+    const buttons = document.querySelectorAll(".method-btn");
+    const resultBox = document.getElementById("resultBox");
+    const historyWrap = document.getElementById("historyWrap");
+    const historyList = document.getElementById("historyList");
+
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        buttons.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        selectedMethod = btn.dataset.method;
+      });
+    });
+
+    document.getElementById("payBtn").addEventListener("click", async () => {
+      const amount = parseFloat(document.getElementById("amount").value);
+      const res = await fetch("/pay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ method: selectedMethod, amount }),
+      });
+      const data = await res.json();
+      resultBox.classList.add("show");
+
+      if (!data.ok) {
+        resultBox.innerHTML = `<div class="result-err">Erro: ${data.error}</div>`;
+        return;
+      }
+
+      resultBox.innerHTML = `
+        <div class="result-msg">✔ ${data.message}</div>
+        <div class="trace">
+          checkout.set_payment_strategy(${data.strategy_class}())<br>
+          checkout.process_order(${Number(data.amount).toFixed(2)})
+        </div>
+      `;
+
+      historyWrap.style.display = "block";
+      const li = document.createElement("li");
+      li.textContent = `[${data.strategy_class}] ${data.message}`;
+      historyList.prepend(li);
+    });
+  </script>
+</body>
+</html>
